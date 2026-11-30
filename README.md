@@ -25,14 +25,14 @@ Site web (Next.js) ──────▶ Serveur (FastAPI)
    1. Le ROUTEUR lit la dernière question (règles à mots-clés, sans IA)
                                  │
         ┌───────────────┬────────┴────┬────────────────┬──────────────┐
-    Fiche de        Question      Question          Demande      Demande de
-     poste ¹         profil        GitHub            de CV        contact ²
+ Fiche de poste     Question      Question          Demande      Demande de
+   prioritaire       profil        GitHub            de CV         contact
         ▼               ▼             ▼                ▼              ▼
 ┌────────────────┐   ┌─────┐   ┌─────┬────────┐   ┌─────┬────┐   ┌─────────┐
 │ Matching       │   │ RAG │   │ RAG │ GitHub │   │ RAG │ CV │   │ Contact │
 │  ┌─────┐       │   └─────┘   └─────┴────────┘   └─────┴────┘   └─────────┘
 │  │ RAG │ ×8    │                                                pas de RAG
-│  └─────┘       │
+│  └─────┘       │                                                sauf si GitHub
 └────────────────┘
 
    Puis, quelle que soit la demande :
@@ -44,8 +44,8 @@ Site web (Next.js) ──────▶ Serveur (FastAPI)
 ```
 
 - Dans chaque cadre, le module de gauche est appelé en premier.
-- ¹ La fiche de poste est prioritaire : quand elle est détectée, aucun autre module n'est appelé. Le matching prépare les recherches, appelle le RAG jusqu'à 8 fois, puis assemble le contexte.
-- ² Une question qui parle de contact n'appelle pas le RAG, sauf si elle parle aussi de GitHub.
+- Fiche de poste : quand elle est détectée, aucun autre module n'est appelé. Le matching prépare les recherches, appelle le RAG jusqu'à 8 fois, puis assemble le contexte.
+- Contact : le RAG n'est pas appelé, sauf si la question parle aussi de GitHub.
 - Une question peut combiner plusieurs demandes (GitHub + CV, par exemple) : les modules s'additionnent.
 
 AskNarymane est un **workflow de routage** : un **routeur déterministe à mots-clés** oriente chaque question vers **5 modules spécialisés** (RAG, GitHub, contact, matching, CV). Ce n'est pas un système d'agents : aucun LLM ne décide des étapes.
