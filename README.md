@@ -20,25 +20,37 @@ Le chatbot ne répond qu'à partir de son profil et de ses dépôts GitHub. S'il
 Recruteur
    │ pose une question
    ▼
-Site web (Next.js) ───────▶ Serveur (FastAPI)
-                               │
-                  1. Le ROUTEUR lit la question et choisit les modules
-                               │
-        ┌──────────┬───────────┼───────────┬──────────┐
-        ▼          ▼           ▼           ▼          ▼
-       RAG       GitHub     Contact     Matching      CV
-        └──────────┴───────────┼───────────┴──────────┘
-                               ▼
-                  2. Les infos sont regroupées en un « contexte »
-                               ▼
-                  3. UN SEUL appel au LLM, qui rédige la réponse
-                               ▼
-              Réponse + sources + modèle + tokens + durée
+Site web (Next.js) ──────▶ Serveur (FastAPI)
+                                 │
+   1. Le ROUTEUR lit la dernière question (règles à mots-clés, sans IA)
+                                 │
+        ┌───────────────┬────────┴────┬────────────────┬──────────────┐
+    Fiche de        Question      Question          Demande      Demande de
+     poste ¹         profil        GitHub            de CV        contact ²
+        ▼               ▼             ▼                ▼              ▼
+┌────────────────┐   ┌─────┐   ┌─────┬────────┐   ┌─────┬────┐   ┌─────────┐
+│ Matching       │   │ RAG │   │ RAG │ GitHub │   │ RAG │ CV │   │ Contact │
+│  ┌─────┐       │   └─────┘   └─────┴────────┘   └─────┴────┘   └─────────┘
+│  │ RAG │ ×8    │                                                pas de RAG
+│  └─────┘       │
+└────────────────┘
+
+   Puis, quelle que soit la demande :
+   2. Les infos des modules appelés sont regroupées en un « contexte »
+                                 ▼
+   3. UN SEUL appel au LLM : règles + contexte + derniers messages
+                                 ▼
+   Réponse + sources + modèle + tokens + durée
 ```
+
+- Dans chaque cadre, le module de gauche est appelé en premier.
+- ¹ La fiche de poste est prioritaire : quand elle est détectée, aucun autre module n'est appelé. Le matching prépare les recherches, appelle le RAG jusqu'à 8 fois, puis assemble le contexte.
+- ² Une question qui parle de contact n'appelle pas le RAG, sauf si elle parle aussi de GitHub.
+- Une question peut combiner plusieurs demandes (GitHub + CV, par exemple) : les modules s'additionnent.
 
 AskNarymane est un **workflow de routage** : un **routeur déterministe à mots-clés** oriente chaque question vers **5 modules spécialisés** (RAG, GitHub, contact, matching, CV). Ce n'est pas un système d'agents : aucun LLM ne décide des étapes.
 
-Le point clé : **le LLM n'est appelé qu'une seule fois par question, à la toute fin**. Avant lui, tout est fait par du code classique : le routeur et les modules. C'est rapide, peu coûteux et prévisible.
+Le point clé : **le LLM n'est appelé qu'une seule fois par question, à la toute fin**. Avant lui, aucun LLM n'intervient : le routeur et les modules sont du code classique, et seul le RAG utilise un modèle d'embeddings pour comparer le sens des textes. C'est rapide, peu coûteux et prévisible.
 
 ## Le routeur et les 5 modules
 
