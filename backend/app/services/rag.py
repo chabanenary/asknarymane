@@ -162,13 +162,16 @@ def compress_chunk(query: str, chunk: str, max_lines: int = 15) -> str:
 # --- Deduplication ---
 
 def deduplicate(docs: list[dict], preferred_lang: str) -> list[dict]:
-    """Remove duplicate FR/EN chunks, keeping the preferred language version."""
-    seen = {}  # key: (source, section) -> doc
+    """Remove duplicate FR/EN chunks, keeping the preferred language version.
+
+    The FR and EN versions of a section share doc_key and section_index (set at ingestion);
+    section titles can't be used since they are translated.
+    """
+    seen = {}  # key: (doc_key, section_index) -> doc
     for doc in docs:
-        source = doc["meta"].get("source", "")
-        section = doc["meta"].get("section", "")
-        lang = doc["meta"].get("lang", "en")
-        key = (source, section)
+        meta = doc["meta"]
+        lang = meta.get("lang", "en")
+        key = (meta.get("doc_key", meta.get("source", "")), meta.get("section_index", meta.get("section", "")))
 
         if key not in seen:
             seen[key] = doc
@@ -230,6 +233,24 @@ def _search(collection, query: str, where_filter: dict | None) -> list[dict]:
             continue
         candidates.append({"text": doc, "meta": meta, "dist": dist})
     return candidates
+
+
+def get_sections(sections: list[tuple[str, str]], lang: str) -> list[dict]:
+    """Fetch whole sections by document and title, without similarity search.
+
+    sections: [(source, section title)] in the order wanted, e.g. ("cv/profile.md", "Availability").
+    Returns [{"text", "source"}], formatted like retrieve_context chunks so identical chunks can be recognized.
+    """
+    collection = get_collection()
+    found = []
+    for source, title in sections:
+        result = collection.get(
+            where={"$and": [{"source": source}, {"section": title}, {"lang": lang}]},
+            include=["documents"],
+        )
+        for doc in result["documents"]:
+            found.append({"text": compress_chunk("", doc), "source": source})
+    return found
 
 
 # --- Main retrieve ---

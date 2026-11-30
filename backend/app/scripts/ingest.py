@@ -11,6 +11,17 @@ from app.services.rag import get_chroma_client
 
 COLLECTION_NAME = "narymane_profile"
 
+# French files whose English version has a different name; every other file has the same path in both languages
+FR_TO_EN_SOURCE = {
+    "experience/ia_embarquee_multimodale.md": "experience/embedded_multimodal_ai.md",
+    "experience/reconversion_projets_ia.md": "experience/career_break_ai_projects.md",
+}
+
+
+def doc_key(source: str) -> str:
+    """Identify a document across languages, so FR and EN versions of a section can be deduplicated."""
+    return FR_TO_EN_SOURCE.get(source, source)
+
 
 def read_markdown_files(base_dir: str) -> list[dict]:
     """Read all markdown files and return docs with metadata."""
@@ -109,6 +120,9 @@ def ingest():
                 all_chunks.append(section["text"])
                 meta = section["metadata"]
                 meta["lang"] = lang
+                # FR and EN files have the same sections in the same order: (doc_key, section_index) pairs them
+                meta["doc_key"] = doc_key(doc["source"])
+                meta["section_index"] = i
                 all_metadatas.append(meta)
                 all_ids.append(f"{lang}_{doc['source']}_{i}")
 

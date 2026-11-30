@@ -52,8 +52,12 @@ def is_contact_query(query: str) -> bool:
     return any(contains_keyword(query_lower, kw) for kw in CONTACT_KEYWORDS)
 
 
-def resolve_query(query: str) -> dict:
+def resolve_query(query: str, search_query: str | None = None) -> dict:
     """Route the query to the appropriate data source(s).
+
+    query: the user's last message — every routing decision is made on it alone.
+    search_query: the same message enriched with previous turns, used only for the RAG search.
+        Routing on it would let words from earlier answers ("freelance", "remote"…) trigger job matching.
 
     Returns:
         {"context": str, "sources": list[str]}
@@ -73,7 +77,7 @@ def resolve_query(query: str) -> dict:
 
     # Always query RAG for profile context (unless pure contact query)
     if not use_contact or use_github:
-        rag_result = retrieve_context(query)
+        rag_result = retrieve_context(search_query or query)
         if rag_result["context"]:
             contexts.append(rag_result["context"])
             sources.extend(rag_result["sources"])

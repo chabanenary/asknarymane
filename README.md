@@ -42,26 +42,48 @@ Le point clé : **le LLM n'est appelé qu'une seule fois par question, à la tou
 
 ## Le routeur et les 5 modules
 
-**Le routeur** cherche des mots-clés dans la question, en français et en anglais (« github », « contact », « cv », « fiche de poste »…), et décide quels modules solliciter. Ce n'est pas une IA qui décide, c'est une liste de règles. Les mots-clés sont reconnus en début de mot : « projet » reconnaît « projets », mais « écrire » ne reconnaît pas « décrire ».
+**Le routeur** cherche des mots-clés dans la question, en français et en anglais (« github », « contact », « cv »…), reconnaît les fiches de poste collées par le recruteur, et décide quels modules solliciter. Ce n'est pas une IA qui décide, c'est une liste de règles. Il ne regarde que la dernière question, jamais les réponses précédentes. Les mots-clés sont reconnus en début de mot : « projet » reconnaît « projets », mais « écrire » ne reconnaît pas « décrire ».
 
 | Module | Ce qu'il fait | Appelle un modèle ? |
 |---|---|---|
-| **Module 1 — RAG** (profil) | Cherche dans le profil les 5 passages les plus proches de la question | Oui, le **modèle d'embeddings** (pas le LLM) |
+| **Module 1 — RAG** (profil) | Retrouve dans le profil les 5 passages les plus pertinents pour la question. Il est aussi appelé par le module matching, jusqu'à 8 fois par fiche de poste | Oui, le **modèle d'embeddings** (pas le LLM) |
 | **Module 2 — GitHub** | Liste les dépôts publics de [chabanenary](https://github.com/chabanenary) via l'API GitHub (cache de 10 min) | Non |
 | **Module 3 — Contact** | Fournit un lien email avec un brouillon pré-rempli et le lien LinkedIn | Non |
-| **Module 4 — Matching** | Détecte une fiche de poste, en extrait les termes techniques et lance jusqu'à 8 recherches dans le profil, dans la langue de l'offre. Le profil envoyé est limité à environ 3 000 tokens. Le LLM rédige ensuite le rapport. | Oui, le **modèle d'embeddings** pour les recherches |
+| **Module 4 — Matching** | Détecte une fiche de poste (voir plus bas), en extrait les termes techniques et lance jusqu'à 8 recherches dans le profil **via le module RAG**, dans la langue de l'offre. Le profil envoyé commence toujours par sa localisation, son mode de travail et sa disponibilité ; les passages trouvés par les recherches sont ensuite limités à environ 3 000 tokens. Le LLM rédige ensuite le rapport. | Oui, le **modèle d'embeddings** pour les recherches |
 | **Module 5 — CV** | Ajoute un lien de téléchargement du CV en PDF, dans la langue de la question | Non |
 
-Quand une fiche de poste est détectée, le module matching passe en priorité et travaille seul.
+Quand une fiche de poste est détectée, le module matching passe en priorité : le routeur ne sollicite aucun autre module, mais le matching appelle lui-même le module RAG pour faire ses recherches dans le profil.
+
+### Comment le module matching reconnaît une fiche de poste
+
+Il distingue une annonce d'une question sur Narymane, avec des règles simples :
+
+- **Ce qui est une question** : un message de moins de 200 caractères qui :
+  - se termine par « ? » ;
+  - ou parle d'elle (« elle », « she », « her », « Narymane ») sans désigner d'annonce (« ce poste », « this job », « fiche de poste »…).
+
+  Ainsi, « Would she be a good fit for a remote role? » reste une question.
+- **Les signes d'une annonce** :
+  - des tournures d'offre (« nous recrutons », « vous maîtrisez », « H/F », « we are looking for », « you will », « nice to have »…) ;
+  - des titres de rubrique en début de ligne (« Missions : », « Profil : », « Requirements: »…) ;
+  - une fourchette de salaire (« 45-55k€ »).
+- **Les indices** : des mots qu'on trouve aussi dans les questions (« CDI », « freelance », « remote », « poste »…), et une liste d'au moins 3 technologies.
+- **Les règles de décision** :
+  - deux signes suffisent ;
+  - un seul signe suffit dans un texte long (200 caractères et plus), ou avec un indice ;
+  - sans signe, il faut deux mots-clés plus une liste de technologies, ou deux mots-clés dans un texte de 300 caractères et plus.
+
+**Limite connue** : une annonce d'une ligne en style télégraphique, sans aucune tournure d'offre (« Mission freelance 6 mois – Développeur Python / FastAPI – démarrage janvier »), n'est pas reconnue. Elle part alors au module RAG, qui répond quand même, mais sans rapport structuré. Ce choix est délibéré : une règle plus large prendrait des questions pour des annonces.
 
 ### Comment travaille le module RAG
 
-1. Le serveur détecte la **langue** de la question (FR/EN) et son **thème** (expérience, formation, projets, CV, blog). Une question générale (« parcours », « profil », « background ») sans thème précis est orientée vers le profil et l'expérience.
-2. Le **modèle d'embeddings** transforme la question en vecteur.
-3. **ChromaDB** renvoie les 12 passages les plus proches, filtrés par thème. Si rien d'assez proche n'est trouvé, il cherche à nouveau sans filtre.
-4. Le serveur écarte les passages trop éloignés et garde une seule langue quand un passage existe en FR et en EN.
-5. Il **reclasse** le reste selon les mots en commun, la présence de noms connus (entreprises, écoles, projets) et la distance.
-6. Il garde les **5 meilleurs** et raccourcit les plus longs.
+1. Si la question renvoie à l'échange précédent (« ça », « les », « this »… en mots entiers), la **recherche** porte sur la question complétée par les 2 messages précédents. Le routage, lui, ne regarde que la question.
+2. Le serveur détecte la **langue** de la question (FR/EN) et son **thème** (expérience, formation, projets, CV, blog). Une question générale (« parcours », « profil », « background ») sans thème précis est orientée vers le profil et l'expérience.
+3. Le **modèle d'embeddings** transforme la question en vecteur.
+4. **ChromaDB** renvoie les 12 passages les plus proches, filtrés par thème. Si rien d'assez proche n'est trouvé, il cherche à nouveau sans filtre.
+5. Le serveur écarte les passages trop éloignés et, quand une même section existe en FR et en EN (reconnue par son document et sa position), ne garde que la langue de la question.
+6. Il **reclasse** le reste selon les mots en commun, la présence de noms connus (entreprises, écoles, projets) et la distance.
+7. Il garde les **5 meilleurs** et raccourcit les plus longs.
 
 ### L'appel final au LLM
 
@@ -150,10 +172,6 @@ Le fichier `.env` n'est jamais commité. Le modèle de fichier est `.env.example
 - Variables à définir dans le dashboard Railway, pour le serveur : `LLM_PROVIDER=groq`, `EMBEDDING_PROVIDER=default`, `CHROMA_MODE=embedded`, `GROQ_API_KEY`, `GROQ_MODEL`.
 - À chaque démarrage, le serveur recharge tous les documents du profil et régénère les deux CV PDF.
 - Le domaine **asknarymane.com** (Namecheap) pointe vers Railway via un CNAME. Le HTTPS est géré par Railway.
-
-Bon à savoir :
-- L'adresse du serveur en prod (`https://asknarymane-production.up.railway.app`) est écrite en dur à deux endroits : dans `frontend/Dockerfile`, où elle est intégrée au site au moment du build, et dans `backend/app/routers/chat.py`, pour le lien du CV. Si elle change, il faut la modifier aux deux endroits.
-- Si un déploiement reste bloqué, relancez-le depuis le dashboard Railway.
 
 ## Mettre à jour le contenu du chatbot
 

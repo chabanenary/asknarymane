@@ -6,6 +6,10 @@ from app.config import settings
 from app.services.llm import chat_completion
 from app.services.agent import resolve_query
 from app.services.cv_pdf import get_cv_pdf
+from app.services.rag import contains_keyword
+
+# Words showing that a question refers to the previous exchange ("et ça ?", "what about these?")
+REFERENCE_WORDS = ["ça", "cela", "this", "these", "that", "it", "les", "ces", "c'est"]
 
 GROQ_MODELS = [
     {"id": "qwen/qwen3.8-27b", "name": "Qwen 3.8 27B"},
@@ -17,9 +21,9 @@ router = APIRouter()
 
 SYSTEM_PROMPT = """You are the virtual assistant of Narymane Chabane. Narymane is a woman — always use feminine pronouns and adjectives when referring to her.
 You answer recruiters' questions about her professional background, education, skills, and projects.
-You have access to two data sources:
+The context you receive comes from:
 - Her professional profile (CV, experience, education, projects)
-- Her GitHub repositories in real-time (github.com/chabanenary)
+- The list of her public GitHub repositories, only when the context contains a block starting with "[GitHub"
 
 STRICT RULES — FOLLOW THEM EXACTLY:
 - ONLY use information from the provided context. NEVER invent, guess, or hallucinate any information.
@@ -29,7 +33,7 @@ STRICT RULES — FOLLOW THEM EXACTLY:
 - Reply in the same language as the user's question (French or English).
 - Be concise, professional, and factual.
 - Use markdown formatting (bold, lists) for readability.
-- When showing GitHub data, mention that it is real-time information."""
+- Never say that information comes from GitHub, or that it is live or real-time, unless the context contains a "[GitHub" block. A GitHub link written in her profile is profile information, not live GitHub data."""
 
 
 class Message(BaseModel):
@@ -93,18 +97,18 @@ async def chat(request: ChatRequest):
                 last_user_msg = msg["content"]
                 break
 
-        # Build enriched query: if the last message is short or contains
-        # references (ça, this, these), combine with previous exchange for better retrieval
+        # Build enriched query for the RAG search only: if the last message refers to
+        # the previous exchange (whole words: ça, this, les, ces…), prepend that exchange
         search_query = last_user_msg
         if last_user_msg and len(messages) >= 3:
             prev_messages = []
             for msg in messages[-4:-1]:  # last 2 messages before current
                 prev_messages.append(msg["content"])
-            if any(ref in last_user_msg.lower() for ref in ["ça", "cela", "this", "these", "that", "it", "les", "ces", "c'est"]):
+            if any(contains_keyword(last_user_msg.lower(), ref) for ref in REFERENCE_WORDS):
                 search_query = " ".join(prev_messages[-2:]) + " " + last_user_msg
 
-        # Route the query to the modules (RAG, GitHub, contact, matching, CV)
-        route_result = resolve_query(search_query) if last_user_msg else {"context": "", "sources": [], "cv_requested": False}
+        # Route the query to the modules (RAG, GitHub, contact, matching, CV) — decisions on the question alone
+        route_result = resolve_query(last_user_msg, search_query) if last_user_msg else {"context": "", "sources": [], "cv_requested": False}
         context = route_result["context"]
         sources = route_result["sources"]
         cv_requested = route_result.get("cv_requested", False)
