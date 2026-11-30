@@ -22,7 +22,7 @@ Recruteur
    ▼
 Site web (Next.js) ───────▶ Serveur (FastAPI)
                                │
-                  1. Le ROUTEUR lit la question et choisit les agents
+                  1. Le ROUTEUR lit la question et choisit les modules
                                │
         ┌──────────┬───────────┼───────────┬──────────┐
         ▼          ▼           ▼           ▼          ▼
@@ -36,27 +36,27 @@ Site web (Next.js) ───────▶ Serveur (FastAPI)
               Réponse + sources + modèle + tokens + durée
 ```
 
-AskNarymane repose sur **5 agents spécialisés** (RAG, GitHub, contact, matching, CV), **orchestrés par un routeur déterministe à mots-clés**.
+AskNarymane est un **workflow de routage** : un **routeur déterministe à mots-clés** oriente chaque question vers **5 modules spécialisés** (RAG, GitHub, contact, matching, CV). Ce n'est pas un système d'agents : aucun LLM ne décide des étapes.
 
-Le point clé : **le LLM n'est appelé qu'une seule fois par question, à la toute fin**. Avant lui, tout est fait par du code classique : le routeur et les agents. C'est rapide, peu coûteux et prévisible.
+Le point clé : **le LLM n'est appelé qu'une seule fois par question, à la toute fin**. Avant lui, tout est fait par du code classique : le routeur et les modules. C'est rapide, peu coûteux et prévisible.
 
-## Le routeur et les 5 agents
+## Le routeur et les 5 modules
 
-**Le routeur** cherche des mots-clés dans la question, en français et en anglais (« github », « contact », « cv », « fiche de poste »…), et décide quels agents solliciter. Ce n'est pas une IA qui décide, c'est une liste de règles. Les mots-clés sont reconnus en début de mot : « projet » reconnaît « projets », mais « écrire » ne reconnaît pas « décrire ».
+**Le routeur** cherche des mots-clés dans la question, en français et en anglais (« github », « contact », « cv », « fiche de poste »…), et décide quels modules solliciter. Ce n'est pas une IA qui décide, c'est une liste de règles. Les mots-clés sont reconnus en début de mot : « projet » reconnaît « projets », mais « écrire » ne reconnaît pas « décrire ».
 
-| Agent | Ce qu'il fait | Appelle un modèle ? |
+| Module | Ce qu'il fait | Appelle un modèle ? |
 |---|---|---|
-| **Agent 1 — RAG** (profil) | Cherche dans le profil les 5 passages les plus proches de la question | Oui, le **modèle d'embeddings** (pas le LLM) |
-| **Agent 2 — GitHub** | Liste les dépôts publics de [chabanenary](https://github.com/chabanenary) via l'API GitHub (cache de 10 min) | Non |
-| **Agent 3 — Contact** | Fournit un lien email avec un brouillon pré-rempli et le lien LinkedIn | Non |
-| **Agent 4 — Matching** | Détecte une fiche de poste, en extrait les termes techniques et lance jusqu'à 8 recherches dans le profil, dans la langue de l'offre. Le profil envoyé est limité à environ 3 000 tokens. Le LLM rédige ensuite le rapport. | Oui, le **modèle d'embeddings** pour les recherches |
-| **Agent 5 — CV** | Ajoute un lien de téléchargement du CV en PDF, dans la langue de la question | Non |
+| **Module 1 — RAG** (profil) | Cherche dans le profil les 5 passages les plus proches de la question | Oui, le **modèle d'embeddings** (pas le LLM) |
+| **Module 2 — GitHub** | Liste les dépôts publics de [chabanenary](https://github.com/chabanenary) via l'API GitHub (cache de 10 min) | Non |
+| **Module 3 — Contact** | Fournit un lien email avec un brouillon pré-rempli et le lien LinkedIn | Non |
+| **Module 4 — Matching** | Détecte une fiche de poste, en extrait les termes techniques et lance jusqu'à 8 recherches dans le profil, dans la langue de l'offre. Le profil envoyé est limité à environ 3 000 tokens. Le LLM rédige ensuite le rapport. | Oui, le **modèle d'embeddings** pour les recherches |
+| **Module 5 — CV** | Ajoute un lien de téléchargement du CV en PDF, dans la langue de la question | Non |
 
-Quand une fiche de poste est détectée, l'agent matching passe en priorité et travaille seul.
+Quand une fiche de poste est détectée, le module matching passe en priorité et travaille seul.
 
-### Comment travaille l'agent RAG
+### Comment travaille le module RAG
 
-1. Le serveur détecte la **langue** de la question (FR/EN) et son **thème** (expérience, formation, projets, CV, blog).
+1. Le serveur détecte la **langue** de la question (FR/EN) et son **thème** (expérience, formation, projets, CV, blog). Une question générale (« parcours », « profil », « background ») sans thème précis est orientée vers le profil et l'expérience.
 2. Le **modèle d'embeddings** transforme la question en vecteur.
 3. **ChromaDB** renvoie les 12 passages les plus proches, filtrés par thème. Si rien d'assez proche n'est trouvé, il cherche à nouveau sans filtre.
 4. Le serveur écarte les passages trop éloignés et garde une seule langue quand un passage existe en FR et en EN.
@@ -67,7 +67,7 @@ Quand une fiche de poste est détectée, l'agent matching passe en priorité et 
 
 Le serveur envoie au LLM, en un seul appel :
 - **des règles strictes** : n'utiliser que le contexte fourni, ne rien inventer, répondre dans la langue de la question, ne jamais donner ni deviner l'âge ;
-- **le contexte** rassemblé par les agents ;
+- **le contexte** rassemblé par les modules ;
 - **les 6 derniers messages** de la conversation.
 
 ## Technologies
@@ -200,14 +200,14 @@ asknarymane/
 │   │   ├── config.py         # Variables d'environnement (mode local / prod)
 │   │   ├── routers/chat.py   # Endpoints /chat, /health, /config, /cv + règles envoyées au LLM
 │   │   ├── services/
-│   │   │   ├── agent.py      # Le routeur : choisit les agents selon les mots-clés
-│   │   │   ├── rag.py        # Agent RAG : recherche dans le profil (ChromaDB)
+│   │   │   ├── agent.py      # Le routeur : choisit les modules selon les mots-clés
+│   │   │   ├── rag.py        # Module RAG : recherche dans le profil (ChromaDB)
 │   │   │   ├── embeddings.py # Choix du modèle d'embeddings
 │   │   │   ├── llm.py        # Appel au LLM (Groq ou Ollama)
-│   │   │   ├── github.py     # Agent GitHub
-│   │   │   ├── contact.py    # Agent contact
-│   │   │   ├── matching.py   # Agent matching avec une fiche de poste
-│   │   │   └── cv_pdf.py     # Agent CV : génération des CV PDF
+│   │   │   ├── github.py     # Module GitHub
+│   │   │   ├── contact.py    # Module contact
+│   │   │   ├── matching.py   # Module matching avec une fiche de poste
+│   │   │   └── cv_pdf.py     # Module CV : génération des CV PDF
 │   │   └── scripts/ingest.py # Chargement des documents dans ChromaDB
 │   ├── tests/                # Tests pytest
 │   └── Dockerfile            # Image du serveur en local

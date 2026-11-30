@@ -25,14 +25,14 @@ Embedded Software & AI Engineer — Edge AI, LLMs, reliable production systems
 - Comfortable with asynchronous collaboration and distributed teams
 
 ## Profile Summary
-Narymane is a software engineer with 13 years of R&D on carrier-grade telecom equipment at OneAccess / Ekinops (2007-2020) — from bootloaders and drivers up to the system and application layers of a virtual router OS on x86. Since 2024, she has moved into applied AI: vision models trained and deployed on Android, LLM/RAG systems and agent routing in production, and since June 2026 real-time embedded AI (voice + vision) on NVIDIA Jetson for a start-up.
+Narymane is a software engineer with 13 years of R&D on carrier-grade telecom equipment at OneAccess / Ekinops (2007-2020) — from bootloaders and drivers up to the system and application layers of a virtual router OS on x86. Since 2024, she has moved into applied AI: vision models trained and deployed on Android, LLM/RAG systems in production, and since June 2026 real-time embedded AI (voice + vision) on NVIDIA Jetson for a start-up.
 
 The common thread of her career is the reliability of systems in real-world conditions: specify, measure, test, monitor, and close the loop between observed failures and tests. She owned a company-wide component (the bootloaders of the entire company) for 13 years, was technical lead of a team of 4 engineers, and led projects from requirements specification to acceptance.
 
 ## Three Positioning Angles
 Depending on the role, Narymane's profile can be read from three angles:
 1. Embedded AI / Edge AI Engineer: real-time voice and vision on Jetson, quantization, llama.cpp, ONNX Runtime, TensorRT, TFLite.
-2. Applied AI / LLM Engineer: LLM APIs, RAG, agent routing, evaluation, monitoring, FastAPI, containers, Kubernetes.
+2. Applied AI / LLM Engineer: LLM APIs, RAG, routing workflows, evaluation, monitoring, FastAPI, containers, Kubernetes.
 3. Senior Embedded Linux R&D Engineer: Yocto/Debian, kernel, U-Boot, drivers, BSP, VxWorks, CMMI Level 3 quality.
 
 ## Technical Skills — Languages
@@ -53,7 +53,7 @@ Depending on the role, Narymane's profile can be read from three angles:
 ## Technical Skills — Applied AI and LLMs
 - LLM APIs: Groq (OpenAI-compatible API), Ollama (local inference), streaming cloud LLM
 - RAG: ChromaDB, embeddings, re-ranking, context compression
-- Deterministic agent routing, prompt design
+- Deterministic routing workflows, prompt design
 - Evaluation: benchmarks with a defined protocol, tests with a mocked LLM, tracking of tokens, latency and errors
 - Local / cloud orchestration (perception on the device, reasoning in the cloud)
 

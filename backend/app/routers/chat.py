@@ -103,11 +103,11 @@ async def chat(request: ChatRequest):
             if any(ref in last_user_msg.lower() for ref in ["ça", "cela", "this", "these", "that", "it", "les", "ces", "c'est"]):
                 search_query = " ".join(prev_messages[-2:]) + " " + last_user_msg
 
-        # Resolve query via agent (RAG + GitHub)
-        agent_result = resolve_query(search_query) if last_user_msg else {"context": "", "sources": [], "cv_requested": False}
-        context = agent_result["context"]
-        sources = agent_result["sources"]
-        cv_requested = agent_result.get("cv_requested", False)
+        # Route the query to the modules (RAG, GitHub, contact, matching, CV)
+        route_result = resolve_query(search_query) if last_user_msg else {"context": "", "sources": [], "cv_requested": False}
+        context = route_result["context"]
+        sources = route_result["sources"]
+        cv_requested = route_result.get("cv_requested", False)
 
         # If CV requested, detect language and inject download link
         if cv_requested:

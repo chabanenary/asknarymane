@@ -17,7 +17,7 @@ Ingénieure logiciel avec 13 ans de R&D sur des équipements télécom de grade 
 | Domaine | Technologies |
 |---------|-------------|
 | IA embarquée | PyTorch, YOLO, TFLite / LiteRT, ONNX Runtime, TensorRT, CUDA, llama.cpp, quantization 4 bits / GGUF, OpenCV, GStreamer, NVIDIA Jetson Nano et Orin Nano, Android |
-| IA appliquée & LLM | API Groq et Ollama, LLM cloud en streaming, RAG (ChromaDB, embeddings, re-ranking, compression de contexte), routage d'agents, conception de prompts, évaluation |
+| IA appliquée & LLM | API Groq et Ollama, LLM cloud en streaming, RAG (ChromaDB, embeddings, re-ranking, compression de contexte), workflows de routage, conception de prompts, évaluation |
 | Évaluation de modèles | Datasets, dédoublonnage, détection de fuites train/validation, Label Studio, données synthétiques, mAP, parité entre formats de modèle |
 | Audio temps réel | Pipelines full-duplex, détection d'activité vocale, reconnaissance et synthèse vocales, annulation d'écho, barge-in, PipeWire, BlueZ |
 | Linux embarqué | Yocto / OpenEmbedded, Debian, kernel et device tree, U-Boot, systemd, udev, NetworkManager, BSP, secure boot, VxWorks |
@@ -72,11 +72,11 @@ Ingénieure logiciel avec 13 ans de R&D sur des équipements télécom de grade 
 - Audit de l'évaluation (fuites train/validation, annotations décalées) et dataset reconstruit de 2 530 à 6 712 images : mAP50 de 0,657 à 0,746
 - Diagnostic de la chaîne de décision de l'application : documents d'identité et cartes bancaires correctement classés de 81-83 % à 98 %, parité TFLite / PyTorch vérifiée
 
-### AskNarymane — Assistant RAG multi-agents en production (2026)
+### AskNarymane — Assistant RAG en production (2026)
 [asknarymane.com](https://asknarymane.com) | [GitHub](https://github.com/chabanenary/asknarymane)
 
 - Assistant pour recruteurs, en français et en anglais : RAG sur un profil bilingue, dépôts GitHub en temps réel, contact, CV PDF, matching avec une fiche de poste
-- 5 agents spécialisés (RAG, GitHub, contact, matching, CV) orchestrés par un routeur déterministe à mots-clés ; LLM appelé une seule fois ; prompt strict anti-hallucination
+- Workflow de routage : un routeur déterministe à mots-clés oriente chaque question vers 5 modules spécialisés (RAG, GitHub, contact, matching, CV), puis un seul appel au LLM ; prompt strict anti-hallucination
 - FastAPI, ChromaDB, API Groq (production) et Ollama (développement), Next.js 16, React 19, TypeScript, Tailwind CSS 4
 - Docker, Podman Compose, production sur Railway avec déploiement continu, domaine personnalisé et HTTPS
 

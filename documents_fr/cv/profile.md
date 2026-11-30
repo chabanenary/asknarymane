@@ -25,14 +25,14 @@ Ingénieure logiciel embarqué et IA — Edge AI, LLM, systèmes fiables en prod
 - À l'aise avec la collaboration asynchrone et les équipes distribuées
 
 ## Résumé du profil
-Narymane est ingénieure logiciel avec 13 ans de R&D sur des équipements télécom de grade opérateur chez OneAccess / Ekinops (2007-2020) — des bootloaders et drivers jusqu'aux couches système et applicatives d'un OS de routeur virtuel sur x86. Depuis 2024, elle s'est reconvertie vers l'IA appliquée : modèles de vision entraînés et déployés sur Android, systèmes LLM/RAG et routage d'agents en production, et depuis juin 2026 l'IA embarquée temps réel (voix + vision) sur NVIDIA Jetson pour une start-up.
+Narymane est ingénieure logiciel avec 13 ans de R&D sur des équipements télécom de grade opérateur chez OneAccess / Ekinops (2007-2020) — des bootloaders et drivers jusqu'aux couches système et applicatives d'un OS de routeur virtuel sur x86. Depuis 2024, elle s'est reconvertie vers l'IA appliquée : modèles de vision entraînés et déployés sur Android, systèmes LLM/RAG en production, et depuis juin 2026 l'IA embarquée temps réel (voix + vision) sur NVIDIA Jetson pour une start-up.
 
 Le fil conducteur de sa carrière est la fiabilité des systèmes en conditions réelles : spécifier, mesurer, tester, monitorer, et fermer la boucle entre les défaillances observées et les tests. Elle a été responsable d'un composant transverse (les bootloaders de toute l'entreprise) pendant 13 ans, lead technique d'une équipe de 4 ingénieurs, et a mené des projets du cahier des charges à la recette.
 
 ## Trois angles de positionnement
 Selon le poste, le profil de Narymane se lit sous trois angles :
 1. Ingénieure IA embarquée / Edge AI : voix et vision temps réel sur Jetson, quantization, llama.cpp, ONNX Runtime, TensorRT, TFLite.
-2. Ingénieure IA appliquée / LLM : API LLM, RAG, routage d'agents, évaluation, monitoring, FastAPI, conteneurs, Kubernetes.
+2. Ingénieure IA appliquée / LLM : API LLM, RAG, workflows de routage, évaluation, monitoring, FastAPI, conteneurs, Kubernetes.
 3. Ingénieure R&D Linux embarqué senior : Yocto/Debian, kernel, U-Boot, drivers, BSP, VxWorks, qualité CMMI niveau 3.
 
 ## Compétences techniques — Langages
@@ -53,7 +53,7 @@ Selon le poste, le profil de Narymane se lit sous trois angles :
 ## Compétences techniques — IA appliquée et LLM
 - API LLM : Groq (API compatible OpenAI), Ollama (inférence locale), LLM cloud en streaming
 - RAG : ChromaDB, embeddings, re-ranking, compression de contexte
-- Routage d'agents déterministe, conception de prompts
+- Workflows de routage déterministe, conception de prompts
 - Évaluation : benchmarks à protocole défini, tests avec LLM mocké, suivi des tokens, de la latence et des erreurs
 - Orchestration local / cloud (perception sur l'appareil, raisonnement dans le cloud)
 

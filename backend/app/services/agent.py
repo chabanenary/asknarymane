@@ -1,4 +1,4 @@
-"""Agent router — decides which data sources to query based on the user's question."""
+"""Deterministic keyword router — picks the modules to query for a question (no LLM involved)."""
 
 from app.services.rag import contains_keyword, retrieve_context
 from app.services.github import get_github_context
