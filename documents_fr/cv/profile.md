@@ -18,7 +18,7 @@ Ingénieure logiciel embarqué et IA — Edge AI, LLM, systèmes fiables en prod
 
 ## Statut et mode de travail
 - Statut actuel : consultante freelance (auto-entrepreneure, missions notamment via Malt), ouverte aux CDI
-- Mode de travail : full remote exclusivement, depuis le sud de la France (CET)
+- Mode de travail : full remote exclusivement, depuis Sanary-sur-Mer (Var, sud de la France, fuseau CET)
 - Déplacements ponctuels possibles : Paris, ou sites proches de Toulon / Marseille
 - Ne recherche pas de poste sur site à temps plein, ni de poste à déplacements fréquents
 - A délibérément choisi de quitter la région parisienne pour le sud de la France, pour une meilleure qualité de vie et une vie de famille harmonieuse

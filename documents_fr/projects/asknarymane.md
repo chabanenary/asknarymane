@@ -9,7 +9,7 @@ AskNarymane est un assistant web destiné aux recruteurs. Il répond en françai
 ## Fonctionnement en bref : le parcours d'une question
 En une phrase : AskNarymane est un workflow de routage. Un routeur déterministe (règles à mots-clés) oriente chaque question vers 5 modules spécialisés (RAG, GitHub, contact, matching, CV), puis le LLM est appelé une seule fois, à la fin, pour rédiger la réponse. Ce n'est pas un système d'agents : aucun LLM ne décide des étapes, un choix assumé pour la fiabilité, la rapidité et le coût.
 1. Le recruteur pose sa question sur le site web (Next.js), qui envoie la conversation au serveur (FastAPI)
-2. Le routeur lit la question et choisit les modules à solliciter parmi cinq : RAG (profil), GitHub, contact, matching avec une fiche de poste, CV PDF
+2. Le routeur lit la dernière question, et elle seule, puis choisit les modules à solliciter parmi cinq : RAG (profil), GitHub, contact, matching avec une fiche de poste, CV PDF
 3. Chaque module sollicité produit des informations ; elles sont regroupées en un seul « contexte »
 4. Le serveur fait un seul appel au LLM avec les règles, le contexte et la fin de la conversation
 5. La réponse revient au site avec les sources utilisées, le modèle, le nombre de tokens et la durée
@@ -18,17 +18,17 @@ En une phrase : AskNarymane est un workflow de routage. Un routeur déterministe
 - Rôle : décider quels modules solliciter pour chaque question
 - Fonctionnement : il cherche des mots-clés dans la question, en français et en anglais (« github », « contact », « cv », « fiche de poste »…). Ce n'est pas une IA qui décide : c'est une liste de règles, donc rapide, gratuite et prévisible
 - Il reconnaît les mots-clés en début de mot : « projet » reconnaît « projets », mais « écrire » ne reconnaît pas « décrire » ; les mots-clés de 3 lettres ou moins (« ia », « cv », « bac »…) doivent être des mots entiers
-- Juste avant lui, le serveur enrichit la question : si elle contient un mot qui renvoie à ce qui précède (« ça », « cela », « this », « that »…) et qu'il y a déjà eu des échanges, il y ajoute les 2 messages précédents
-- Le module matching est prioritaire : quand il se déclenche, il travaille seul
-- Le module RAG est sollicité pour toutes les questions, sauf une demande de contact pure
+- Pour la seule recherche dans le profil, le serveur prépare une version enrichie de la question : si elle contient, en mot entier, un mot qui renvoie à ce qui précède (« ça », « cela », « les », « ces », « this », « that »…) et qu'il y a déjà eu des échanges, il y ajoute les 2 messages précédents. Le routeur, lui, ne regarde que la question
+- Le module matching est prioritaire : quand il se déclenche, le routeur ne sollicite aucun autre module ; c'est le matching qui appelle lui-même le module RAG pour ses recherches
+- Le module RAG est sollicité pour toutes les questions, sauf une demande de contact pure ; pour une fiche de poste, c'est le module matching qui l'appelle
 - Appel au modèle : aucun. Le LLM ne fait pas d'appel d'outils lui-même : le routage déterministe est un choix assumé pour la fiabilité et le coût
 
 ## Module 1 — RAG : le profil de Narymane
-- Rôle : retrouver les passages du profil qui répondent à la question
+- Rôle : retrouver les passages du profil qui répondent à la question ; il sert aussi au module matching, qui l'appelle jusqu'à 8 fois par fiche de poste
 - Étape 1 : détection de la langue de la question (français ou anglais) et de son thème (expérience, formation, projets, CV, blog) ; une question générale (« parcours », « profil », « background ») sans thème précis est orientée vers le profil et l'expérience
 - Étape 2 : la question est transformée en vecteur par le modèle d'embeddings
 - Étape 3 : recherche des 12 passages les plus proches dans ChromaDB, filtrés par thème ; si rien d'assez proche n'est trouvé dans ces thèmes, nouvelle recherche sans filtre
-- Étape 4 : les passages trop éloignés sont écartés ; quand un passage existe en français et en anglais, seule la langue de la question est gardée
+- Étape 4 : les passages trop éloignés sont écartés ; quand une même section existe en français et en anglais (reconnue par son document et sa position), seule la langue de la question est gardée
 - Étape 5 : reclassement selon les mots en commun avec la question, la présence de noms connus (entreprises, écoles, projets) et la distance ; les 5 meilleurs sont conservés et les plus longs sont raccourcis
 - Le résultat est gardé 5 minutes en mémoire pour les questions identiques
 - Appel au modèle : oui, au modèle d'embeddings, pas au LLM — all-MiniLM-L6-v2, intégré à ChromaDB, en production ; nomic-embed-text via Ollama en développement
@@ -46,9 +46,10 @@ En une phrase : AskNarymane est un workflow de routage. Un routeur déterministe
 
 ## Module 4 — Matching avec une fiche de poste
 - Rôle : évaluer si le profil de Narymane correspond à un poste
-- Détection : le recruteur a collé une fiche de poste (au moins 3 mots typiques comme « missions » ou « requirements », ou un texte long contenant au moins l'un d'eux)
-- Fonctionnement : extraction des termes techniques de l'offre, dans leur ordre d'apparition (Python, C++, CUDA, GStreamer, MLOps, Kubernetes…), puis jusqu'à 8 recherches dans le profil : d'abord jusqu'à 4 ciblées sur ces termes, puis 4 générales
-- Les recherches se font uniquement dans la langue de l'offre ; les passages en double sont écartés et le profil envoyé est limité à environ 3 000 tokens, pour rester sous la limite de Groq (8 000 tokens par minute)
+- Détection : le recruteur a collé une fiche de poste, reconnue à ses tournures d'offre (« nous recrutons », « vous maîtrisez », « H/F », « we are looking for »…), à ses rubriques (« Missions : », « Requirements: ») ou à ses mots-clés accompagnés d'une liste de technologies ; une question courte qui se termine par « ? » ou qui parle de Narymane n'est jamais prise pour une offre ; seule la dernière question est analysée
+- Fonctionnement : extraction des termes techniques de l'offre, dans leur ordre d'apparition (Python, C++, CUDA, GStreamer, MLOps, Kubernetes…), puis jusqu'à 8 recherches dans le profil avec le module RAG : d'abord jusqu'à 4 ciblées sur ces termes, puis 4 générales
+- Le profil envoyé commence toujours par sa localisation, son mode de travail et sa disponibilité, pour que le rapport ne les devine jamais
+- Les recherches se font uniquement dans la langue de l'offre ; les passages en double sont écartés et les passages trouvés sont limités à environ 3 000 tokens, pour rester sous la limite de Groq (8 000 tokens par minute)
 - Il prépare une consigne pour un rapport en 5 points : score de compatibilité, points forts, compétences transférables, écarts, recommandation, avec l'instruction de ne pas gonfler le score
 - Appel au modèle : au modèle d'embeddings pour chaque recherche ; c'est le LLM qui rédige le rapport, lors de l'appel final
 

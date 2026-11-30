@@ -16,6 +16,7 @@ from app.services.rag import (
     rerank_score,
     compress_chunk,
     deduplicate,
+    get_sections,
     retrieve_context,
 )
 
@@ -145,6 +146,16 @@ class TestCompressChunk:
 
 
 class TestDeduplicate:
+    def test_translated_titles_deduplicated_by_document_and_position(self):
+        docs = [
+            {"text": "Role", "meta": {"source": "experience/ekinops_oneaccess.md", "section": "Role",
+                                      "doc_key": "experience/ekinops_oneaccess.md", "section_index": 2, "lang": "en"}, "dist": 0.4},
+            {"text": "Poste", "meta": {"source": "experience/ekinops_oneaccess.md", "section": "Poste",
+                                       "doc_key": "experience/ekinops_oneaccess.md", "section_index": 2, "lang": "fr"}, "dist": 0.5},
+        ]
+        result = deduplicate(docs, preferred_lang="fr")
+        assert [d["meta"]["lang"] for d in result] == ["fr"]
+
     def test_keeps_preferred_language(self):
         docs = [
             {"text": "English version", "meta": {"source": "cv/profile.md", "section": "Info", "lang": "en"}, "dist": 0.5},
@@ -211,4 +222,42 @@ class TestRetrieveFallback:
             "$and": [{"category": "projects"}, {"lang": "fr"}]
         }
         assert collection.query.call_args_list[1].kwargs["where"] == {"lang": "fr"}
+
+
+class TestGetSections:
+    @patch("app.services.rag.get_collection")
+    def test_fetches_sections_by_title_in_requested_order(self, mock_get_collection):
+        collection = MagicMock()
+        collection.get.side_effect = [
+            {"documents": ["[cv] Profil > Statut\n\n## Statut\n- Full remote"]},
+            {"documents": ["[cv] Aspirations > Disponibilité\n\n## Disponibilité\nOuverte aux CDI"]},
+        ]
+        mock_get_collection.return_value = collection
+
+        result = get_sections([("cv/profile.md", "Statut"), ("cv/career_aspirations.md", "Disponibilité")], "fr")
+
+        assert [r["source"] for r in result] == ["cv/profile.md", "cv/career_aspirations.md"]
+        # Same line format as retrieve_context: no blank lines inside a chunk
+        assert result[0]["text"] == "[cv] Profil > Statut\n## Statut\n- Full remote"
+        assert collection.get.call_args_list[0].kwargs["where"] == {
+            "$and": [{"source": "cv/profile.md"}, {"section": "Statut"}, {"lang": "fr"}]
+        }
+
+
+class TestKnowledgeBaseParity:
+    """Deduplication pairs FR and EN sections by position: both versions of a file must have the same sections."""
+
+    def test_fr_and_en_files_have_the_same_number_of_sections(self):
+        from pathlib import Path
+
+        from app.scripts.ingest import chunk_by_sections, doc_key, read_markdown_files
+
+        root = Path(__file__).resolve().parents[2]
+        en_docs = {d["source"]: d for d in read_markdown_files(str(root / "documents"))}
+        for fr in read_markdown_files(str(root / "documents_fr")):
+            en = en_docs.get(doc_key(fr["source"]))
+            assert en is not None, f"no English version of {fr['source']}"
+            fr_sections = chunk_by_sections(fr["content"], fr["source"], fr["category"])
+            en_sections = chunk_by_sections(en["content"], en["source"], en["category"])
+            assert len(fr_sections) == len(en_sections), f"{fr['source']}: {len(fr_sections)} FR vs {len(en_sections)} EN sections"
 

@@ -9,7 +9,7 @@ AskNarymane is a web assistant for recruiters. It answers in French or English q
 ## How It Works in Brief: the Path of a Question
 In one sentence: AskNarymane is a routing workflow. A deterministic router (keyword rules) dispatches each question to 5 specialized modules (RAG, GitHub, contact, matching, CV), then the LLM is called only once, at the end, to write the answer. It is not an agent system: no LLM decides the steps, a deliberate choice for reliability, speed and cost.
 1. The recruiter asks a question on the website (Next.js), which sends the conversation to the server (FastAPI)
-2. The router reads the question and chooses which of five modules to call on: RAG (profile), GitHub, contact, job description matching, CV PDF
+2. The router reads the last question, and only that, then chooses which of five modules to call on: RAG (profile), GitHub, contact, job description matching, CV PDF
 3. Each module called on produces information; it is all gathered into a single "context"
 4. The server makes a single call to the LLM with the rules, the context and the end of the conversation
 5. The answer goes back to the website with the sources used, the model, the number of tokens and the duration
@@ -18,17 +18,17 @@ In one sentence: AskNarymane is a routing workflow. A deterministic router (keyw
 - Role: decide which modules to call on for each question
 - How it works: it looks for keywords in the question, in French and English ("github", "contact", "cv", "job description"…). No AI makes this decision: it is a list of rules, so it is fast, free and predictable
 - It recognizes keywords at the start of a word: "projet" matches "projets", but "écrire" does not match "décrire"; keywords of 3 letters or less ("ia", "cv", "bac"…) must be whole words
-- Just before it, the server enriches the question: if it contains a word that refers back to the conversation ("ça", "cela", "this", "that"…) and there have already been exchanges, it adds the 2 previous messages
-- The matching module takes priority: when it triggers, it works alone
-- The RAG module is called on for every question, except a pure contact request
+- For the profile search only, the server prepares an enriched version of the question: if it contains, as a whole word, a word that refers back to the conversation ("ça", "cela", "les", "ces", "this", "that"…) and there have already been exchanges, it adds the 2 previous messages. The router itself only looks at the question
+- The matching module takes priority: when it triggers, the router calls on no other module; the matching module itself calls the RAG module for its searches
+- The RAG module is called on for every question, except a pure contact request; for a job description, it is called by the matching module
 - Model call: none. The LLM does not call tools itself: deterministic routing is a deliberate choice for reliability and cost
 
 ## Module 1 — RAG: Narymane's Profile
-- Role: find the passages of the profile that answer the question
+- Role: find the passages of the profile that answer the question; it also serves the matching module, which calls it up to 8 times per job description
 - Step 1: detection of the question's language (French or English) and topic (experience, education, projects, CV, blog); a general question ("parcours", "profile", "background") with no specific topic is directed to the profile and the experience
 - Step 2: the question is turned into a vector by the embedding model
 - Step 3: search for the 12 closest passages in ChromaDB, filtered by topic; if nothing close enough is found in those topics, a new search without the filter
-- Step 4: passages that are too distant are discarded; when a passage exists in both French and English, only the language of the question is kept
+- Step 4: passages that are too distant are discarded; when the same section exists in both French and English (recognized by its document and position), only the language of the question is kept
 - Step 5: re-ranking by words shared with the question, presence of known names (companies, schools, projects) and distance; the best 5 are kept and the longest are shortened
 - The result is kept in memory for 5 minutes for identical questions
 - Model call: yes, to the embedding model, not the LLM — all-MiniLM-L6-v2, built into ChromaDB, in production; nomic-embed-text via Ollama in development
@@ -46,9 +46,10 @@ In one sentence: AskNarymane is a routing workflow. A deterministic router (keyw
 
 ## Module 4 — Job Description Matching
 - Role: assess whether Narymane's profile fits a position
-- Detection: the recruiter pasted a job description (at least 3 typical words such as "missions" or "requirements", or a long text containing at least one of them)
-- How it works: extraction of the technical terms of the offer, in order of appearance (Python, C++, CUDA, GStreamer, MLOps, Kubernetes…), then up to 8 searches in the profile: first up to 4 targeted at those terms, then 4 general ones
-- Searches run only in the language of the offer; duplicate passages are dropped and the profile sent is capped at about 3,000 tokens, to stay under the Groq limit (8,000 tokens per minute)
+- Detection: the recruiter pasted a job description, recognized by job-ad phrasing ("we are looking for", "you will", "nice to have", "H/F"…), by section headings ("Missions:", "Requirements:") or by job keywords along with a list of technologies; a short question ending with "?" or about Narymane is never taken for a job ad; only the last question is analyzed
+- How it works: extraction of the technical terms of the offer, in order of appearance (Python, C++, CUDA, GStreamer, MLOps, Kubernetes…), then up to 8 searches in the profile with the RAG module: first up to 4 targeted at those terms, then 4 general ones
+- The profile sent always starts with her location, work arrangement and availability, so the report never has to guess them
+- Searches run only in the language of the offer; duplicate passages are dropped and the passages found are capped at about 3,000 tokens, to stay under the Groq limit (8,000 tokens per minute)
 - It prepares an instruction for a 5-point report: compatibility score, strengths, transferable skills, gaps, recommendation, with the instruction not to inflate the score
 - Model call: to the embedding model for each search; the LLM writes the report during the final call
 

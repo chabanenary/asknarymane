@@ -18,7 +18,7 @@ Embedded Software & AI Engineer — Edge AI, LLMs, reliable production systems
 
 ## Status and Work Arrangement
 - Current status: freelance consultant (self-employed, missions notably through Malt), open to permanent positions
-- Work arrangement: fully remote only, from the South of France (CET)
+- Work arrangement: fully remote only, from Sanary-sur-Mer (Var, South of France, CET time zone)
 - Occasional travel possible: Paris, or sites near Toulon / Marseille
 - Not looking for a full-time on-site position, nor for a role with frequent travel
 - Deliberately chose to leave the Paris region for the South of France, for a better quality of life and a harmonious family life

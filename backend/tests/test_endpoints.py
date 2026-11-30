@@ -159,3 +159,34 @@ def test_chat_empty_messages(mock_llm, mock_rag):
     }
     response = client.post("/chat", json={"messages": []})
     assert response.status_code == 200
+
+
+LLM_REPLY = {"content": "ok", "prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2, "duration_ms": 1, "model": "m"}
+PREVIOUS_TURNS = [
+    {"role": "assistant", "content": "Bonjour !"},
+    {"role": "user", "content": "Quelle est sa mission actuelle ?"},
+    {"role": "assistant", "content": "Elle est consultante freelance, en full remote."},
+]
+
+
+@patch("app.routers.chat.resolve_query")
+@patch("app.routers.chat.chat_completion", new_callable=AsyncMock)
+def test_reference_word_enriches_search_but_not_routing(mock_llm, mock_route):
+    mock_route.return_value = {"context": "", "sources": []}
+    mock_llm.return_value = LLM_REPLY
+    question = "Quelles sont les technologies utilisées ?"  # "les" as a whole word refers back
+    client.post("/chat", json={"messages": PREVIOUS_TURNS + [{"role": "user", "content": question}]})
+    routed_question, search_query = mock_route.call_args.args
+    assert routed_question == question
+    assert search_query.startswith("Quelle est sa mission actuelle ?") and search_query.endswith(question)
+
+
+@patch("app.routers.chat.resolve_query")
+@patch("app.routers.chat.chat_completion", new_callable=AsyncMock)
+def test_reference_word_inside_a_word_does_not_enrich(mock_llm, mock_route):
+    mock_route.return_value = {"context": "", "sources": []}
+    mock_llm.return_value = LLM_REPLY
+    question = "Quelles sont ses compétences ?"  # "les" and "ces" only inside words
+    client.post("/chat", json={"messages": PREVIOUS_TURNS + [{"role": "user", "content": question}]})
+    assert mock_route.call_args.args == (question, question)
+
